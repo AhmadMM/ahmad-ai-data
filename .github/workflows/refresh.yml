@@ -1,0 +1,30 @@
+name: Refresh data
+on:
+  schedule:
+    - cron: "20 3 * * *"   # daily: world news, fuel and generator prices
+    - cron: "40 4 1 * *"   # monthly: the ministry drug list
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: refresh
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: World news
+        if: github.event.schedule != '40 4 1 * *'
+        run: python3 refresh.py world
+      - name: Prices
+        if: github.event.schedule != '40 4 1 * *' && !cancelled()
+        run: python3 refresh.py prices
+      - name: Drug list
+        if: github.event.schedule != '20 3 * * *' && !cancelled()
+        run: python3 refresh.py drugs
+      - name: Commit what changed
+        if: "!cancelled()"
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add -A '*.json'
+          git diff --cached --quiet || (git commit -m "Refresh data" && git push)
